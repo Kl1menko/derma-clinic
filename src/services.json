@@ -1,0 +1,83 @@
+{
+  "groups": [
+    {
+      "slug": "oblychchya", "name": "Косметологія обличчя", "short": "Обличчя", "count": 21,
+      "sub": [
+        { "name": "Діагностика й догляд", "items": [
+          ["visia", "Консультація з діагностикою VISIA"],
+          ["chystka-oblychchya", "Чистка обличчя"],
+          ["hydrafacial", "Hydrafacial"],
+          ["ximichnyj-pilinh", "Хімічний пілінг Jalupro"],
+          ["guinot", "Догляд GUINOT"],
+          ["casmara", "Догляд Casmara"],
+          ["doglyad-dmk", "Догляд DMK"]
+        ]},
+        { "name": "Ін'єкції та нитки", "items": [
+          ["botox", "Ботулінотерапія"],
+          ["konturna-plastyka", "Контурна пластика"],
+          ["mesoterapia", "Мезотерапія Fillmed"],
+          ["biorevitalisation", "Амінокислоти Jalupro"],
+          ["plasmotherapia-endoret", "Плазмотерапія ENDORET"],
+          ["fermenty", "Ферменти PB Serum"],
+          ["aptos", "Нитки APTOS"]
+        ]},
+        { "name": "Апаратні та лазерні", "items": [
+          ["smas-lifting", "SMAS-ліфтинг Ultraformer"],
+          ["laserne-shlifuvannya", "Лазерне шліфування CO2"],
+          ["laserne-shlifuvannya-halo", "Лазерне шліфування HALO™"],
+          ["ipl", "Фототерапія IPL"],
+          ["vydalennja-pigmentacii", "Видалення пігментації PicoSure"],
+          ["tattoo-remuving", "Видалення тату PicoSure"],
+          ["endosphera-therapia", "Ендосфера терапія"]
+        ]}
+      ]
+    },
+    {
+      "slug": "tilo", "name": "Естетика тіла", "short": "Тіло", "count": 9,
+      "sub": [
+        { "name": "Апаратні та лазерні", "items": [
+          ["laser-epilation", "Лазерна епіляція"],
+          ["lazerna-liposaktsiya-lviv", "Лазерна ліпосакція"],
+          ["crio-t-shok", "Кріоліполіз Crio T-Shok"],
+          ["laserne-vydalennya-sudyn-lviv", "Видалення судин ClearV™"],
+          ["tattoo-remuving", "Видалення тату PicoSure"]
+        ]},
+        { "name": "Догляд за тілом", "items": [
+          ["endosphera-therapia", "Ендосфера терапія"],
+          ["masage", "Масаж"],
+          ["obhortanya", "Обгортання"]
+        ]}
+      ]
+    },
+    {
+      "slug": "dermatologiya", "name": "Дерматологія", "short": "Дерматологія", "count": 4,
+      "sub": [
+        { "name": "Консультації та діагностика", "items": [
+          ["dermatolog", "Консультація дерматолога"],
+          ["trikholog", "Консультація трихолога"],
+          ["dermatoskopiya", "Дерматоскопія"]
+        ]},
+        { "name": "Лікування", "items": [
+          ["likuvalnnya-rubtsiv-lviv-dermline", "Лікування рубців"]
+        ]}
+      ]
+    },
+    {
+      "slug": "hirurgiya", "name": "Пластична хірургія", "short": "Хірургія", "count": 2,
+      "sub": [
+        { "name": "Хірургія", "items": [
+          ["khirurh", "Консультація хірурга"],
+          ["vydalennya", "Видалення новоутворів"]
+        ]}
+      ]
+    }
+  ],
+  "extra": [
+    ["mesopeel", "Мезопіл", "oblychchya"],
+    ["rf-lifting", "RF-ліфтинг", "oblychchya"],
+    ["lipofilling", "Ліпофілінг", "hirurgiya"],
+    ["laser-liposaction", "Лазерний ліполіз", "tilo"],
+    ["vydalennya-sudyn", "Лазерне видалення судин", "tilo"],
+    ["likuvannya-rubtsiv", "Субцизія", "dermatologiya"]
+  ]
+}
