@@ -128,11 +128,73 @@
     });
   }
 
+  /* ---------- До/після: жести на фото ----------
+     Прозорий range на все фото лишається лише для клавіатури: на телефоні він
+     забирав свайп, а в iOS реагував тільки на сам «бігунок». Вказівником керуємо тут:
+     миша — тягнути будь-де; палець — тягнути біля лінії, тап переносить лінію,
+     горизонтальний свайп деінде гортає (якщо є opts.swipe), вертикальний — прокрутка. */
+  const clampPct = v => Math.max(0, Math.min(100, v));
+  const setPos = (frame, range, v) => {
+    v = clampPct(v);
+    frame.style.setProperty('--pos', v + '%');
+    range.value = Math.round(v);
+  };
+  const pctAt = (frame, x) => {
+    const r = frame.getBoundingClientRect();
+    return (x - r.left) / r.width * 100;
+  };
+  const compareGestures = (frame, range, opts = {}) => {
+    const isActive = opts.isActive || (() => true);
+    let g = null;
+    range.addEventListener('input', () => setPos(frame, range, +range.value));
+    frame.addEventListener('pointerdown', e => {
+      if (e.button > 0) return;
+      opts.onStart && opts.onStart();
+      const active = isActive();
+      const r = frame.getBoundingClientRect();
+      const lineX = r.left + r.width * (+range.value / 100);
+      g = {
+        x0: e.clientX, y0: e.clientY, t0: e.timeStamp, active,
+        nearLine: Math.abs(e.clientX - lineX) < 40,
+        mode: active && e.pointerType === 'mouse' ? 'compare' : 'pending',
+      };
+      frame.setPointerCapture(e.pointerId);
+      if (e.pointerType === 'mouse') e.preventDefault(); // без виділення й перетягування картинки
+      if (g.mode === 'compare') setPos(frame, range, pctAt(frame, e.clientX));
+    });
+    frame.addEventListener('pointermove', e => {
+      if (!g) return;
+      const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+      if (g.mode === 'pending') {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        if (Math.abs(dy) > Math.abs(dx)) { g = null; return; } // це прокрутка сторінки
+        g.mode = g.active && (g.nearLine || !opts.swipe) ? 'compare' : opts.swipe ? 'swipe' : null;
+        if (!g.mode) { g = null; return; }
+      }
+      if (g.mode === 'compare') setPos(frame, range, pctAt(frame, e.clientX));
+      else opts.swipe.move(dx);
+    });
+    const end = e => {
+      if (!g) return;
+      const dx = e.clientX - g.x0;
+      if (g.mode === 'swipe') {
+        opts.swipe.end(e.type === 'pointerup' ? dx : 0, dx / Math.max(1, e.timeStamp - g.t0));
+      } else if (g.mode === 'pending' && e.type === 'pointerup') { // тап
+        if (!g.active) opts.onTap && opts.onTap();
+        else {
+          frame.classList.add('is-snap');
+          setPos(frame, range, pctAt(frame, e.clientX));
+          setTimeout(() => frame.classList.remove('is-snap'), 350);
+        }
+      }
+      g = null;
+    };
+    frame.addEventListener('pointerup', end);
+    frame.addEventListener('pointercancel', end);
+  };
+
   /* ---------- Окремий слайдер до/після (сторінка послуги) ---------- */
-  $$('.ba--solo').forEach(s => {
-    const frame = $('.ba__frame', s), range = $('.ba__range', s);
-    range.addEventListener('input', () => frame.style.setProperty('--pos', range.value + '%'));
-  });
+  $$('.ba--solo').forEach(s => compareGestures($('.ba__frame', s), $('.ba__range', s)));
 
   /* ---------- Сторінка послуги: активний розділ + мобільна панель запису ---------- */
   const tabs = $('[data-svc-tabs]');
@@ -171,30 +233,73 @@
     const track = $('[data-results-track]', results);
     const slides = $$('[data-ba]', results);
     const count = $('[data-results-count]', results);
-    let active = Math.floor(slides.length / 2);
+    // на телефоні починаємо з першого фото, на ПК — із середнього
+    const mobile = matchMedia('(max-width: 760px)');
+    let active = mobile.matches ? 0 : Math.floor(slides.length / 2);
+    let base = 0; // зсув стрічки для поточного слайда
+
+    // підказка на фото (видно на мобільному до першого дотику)
+    slides.forEach(s => $('.ba__frame', s).insertAdjacentHTML('beforeend',
+      '<span class="ba__hint" aria-hidden="true"><svg class="ic" style="transform:scaleX(-1)"><use href="#i-arrow"/></svg>Потягніть, щоб порівняти<svg class="ic"><use href="#i-arrow"/></svg></span>'));
+
+    // крапки (видно на мобільному)
+    const dots = document.createElement('div');
+    dots.className = 'results__dots';
+    dots.innerHTML = slides.map((_, i) =>
+      `<button type="button" aria-label="Результат ${i + 1}"></button>`).join('');
+    count.after(dots);
+    const dotBtns = $$('button', dots);
+    dotBtns.forEach((b, i) => b.addEventListener('click', () => go(i)));
+
+    // значення змінних можуть бути у vw: parseFloat('84vw') дав би 84 «пікселі»,
+    // тож переводимо в пікселі через браузер
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;visibility:hidden;height:0;pointer-events:none';
+    results.append(probe);
+    const px = name => { probe.style.width = `var(${name})`; return probe.getBoundingClientRect().width; };
 
     const layout = () => {
-      const cs = getComputedStyle(results);
-      const wA = parseFloat(cs.getPropertyValue('--w-active'));
-      const wS = parseFloat(cs.getPropertyValue('--w-side'));
-      const gap = parseFloat(cs.getPropertyValue('--gap'));
+      const wA = px('--w-active');
+      const wS = px('--w-side');
+      const gap = px('--gap');
       const center = active * (wS + gap) + wA / 2;
-      track.style.transform = `translateX(${results.clientWidth / 2 - center}px)`;
+      const W = results.clientWidth;
+      base = W / 2 - center;
+      if (mobile.matches) {
+        // крайні фото притискаємо до країв, щоб не було порожнечі збоку
+        const pad = 20, total = (slides.length - 1) * (wS + gap) + wA;
+        base = Math.min(pad, Math.max(W - pad - total, base));
+      }
+      track.classList.remove('is-dragging');
+      results.scrollLeft = 0; // старі браузери без overflow: clip могли прокрутити контейнер
+      track.style.transform = `translateX(${base}px)`;
       slides.forEach((s, idx) => {
         s.classList.toggle('is-active', idx === active);
         $('.ba__range', s).tabIndex = idx === active ? 0 : -1;
         $('.ba__caption', s).tabIndex = idx === active ? 0 : -1;
       });
+      dotBtns.forEach((b, i) => b.setAttribute('aria-current', i === active));
       count.textContent = `${active + 1} / ${slides.length}`;
     };
     const go = (idx) => { active = Math.max(0, Math.min(slides.length - 1, idx)); layout(); };
 
-    slides.forEach((s, idx) => {
-      const frame = $('.ba__frame', s);
-      const range = $('.ba__range', s);
-      range.addEventListener('input', () => frame.style.setProperty('--pos', range.value + '%'));
-      frame.addEventListener('click', () => { if (idx !== active) go(idx); });
-    });
+    const swipe = {
+      move: dx => {
+        const edge = (active === 0 && dx > 0) || (active === slides.length - 1 && dx < 0);
+        track.classList.add('is-dragging');
+        track.style.transform = `translateX(${base + dx * (edge ? 0.3 : 1)}px)`;
+      },
+      end: (dx, v) => {
+        const dir = Math.abs(dx) > 50 || Math.abs(v) > 0.4 ? -Math.sign(dx) : 0;
+        go(active + dir);
+      },
+    };
+    slides.forEach((s, idx) => compareGestures($('.ba__frame', s), $('.ba__range', s), {
+      isActive: () => idx === active,
+      onTap: () => go(idx),
+      onStart: () => results.classList.add('is-touched'),
+      swipe,
+    }));
     $$('[data-results-dir]', results).forEach(b =>
       b.addEventListener('click', () => go(active + Number(b.dataset.resultsDir))));
     window.addEventListener('resize', layout);
@@ -205,6 +310,10 @@
         if (!en.isIntersecting) return;
         $$('img', results).forEach(img => (img.loading = 'eager'));
         io.disconnect();
+        // підказка «лінію можна тягнути» — коли секція вже на екрані
+        new IntersectionObserver(([v], o) => {
+          if (v.isIntersecting) { results.classList.add('is-seen'); o.disconnect(); }
+        }, { threshold: 0.5 }).observe(results);
       }, { rootMargin: '600px 0px' });
       io.observe(results);
     }
@@ -282,7 +391,7 @@
     titleEl.textContent = title;
     procsEl.innerHTML = keys.split(' ').map((k, i) => {
       const [name, href] = P[k];
-      return `<li style="animation-delay:${i * 35}ms"><a class="proc" href="${href}">${name}<svg class="ic"><use href="#i-arrow"/></svg></a></li>`;
+      return `<li style="animation-delay:${i * 35}ms"><a class="proc" href="${href}"><span>${name}</span><span class="proc__go"><svg class="ic"><use href="#i-arrow"/></svg></span></a></li>`;
     }).join('');
   };
   const showZone = (zone) => {
@@ -293,8 +402,14 @@
     });
     concernsEl.innerHTML = ZONES[zone].map(([t], i) =>
       `<li><button class="concern" type="button" data-i="${i}" aria-pressed="false">${t}</button></li>`).join('');
-    $$('.concern', concernsEl).forEach(b =>
-      b.addEventListener('click', () => showConcern(zone, Number(b.dataset.i))));
+    $$('.concern', concernsEl).forEach(b => b.addEventListener('click', () => {
+      showConcern(zone, Number(b.dataset.i));
+      // на телефоні результат під списком: якщо його не видно — плавно підводимо
+      const res = $('.picker__result');
+      if (matchMedia('(max-width: 760px)').matches && res.getBoundingClientRect().top > innerHeight * 0.6) {
+        res.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }));
     showConcern(zone, 0);
   };
   if (concernsEl) {
@@ -329,10 +444,12 @@
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'review__more';
+    b.setAttribute('aria-expanded', 'false');
     b.textContent = 'Читати повністю';
     b.addEventListener('click', () => {
       const clamped = el.classList.toggle('is-clamped');
       b.textContent = clamped ? 'Читати повністю' : 'Згорнути';
+      b.setAttribute('aria-expanded', !clamped);
     });
     el.after(b);
   });
